@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ReponeYa · Reposición</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: herramienta de trabajo, sobria y directa, como una hoja de pedido bien llevada.
+   IDEA: la tarjeta de pedido del almacén: qué falta, cuánto pedir, cuánto cuesta.
+   PICTURE: la propia tabla de pedido con franjas de estado, y la cifra de inversión en una placa amarilla.
+   COLOUR and TYPE: blanco, tinta #101418, amarillo #ffd84a solo tras la cifra clave; estados rojo/ámbar/verde. Manrope.
+   LAYOUT: panel de datos y parámetros a la izquierda, resultado a la derecha; en celular se apila. */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#101418);--ink:light-dark(#101418,#eef1f4);--mute:light-dark(#5b6570,#9aa5b1);
+--line:light-dark(#e3e7eb,#26303a);--panel:light-dark(#f5f7f9,#161d24);--slab:#ffd84a;--slabink:#101418;
+--urg:light-dark(#c8321a,#ff7a62);--urgbg:light-dark(#fdece8,#3a1a14);--rep:light-dark(#a8660b,#f2b04c);--repbg:light-dark(#fff4e0,#33260f);
+--ok:light-dark(#2d7a4c,#6fcf97);--okbg:light-dark(#e8f5ed,#12291c);--focus:light-dark(#1f5eff,#8fb0ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Manrope,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.1;margin:0;text-wrap:balance}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px 24px;padding:22px max(4vw,16px) 18px;border-bottom:1px solid var(--line)}
+.top h1{font-size:clamp(26px,3.2vw,34px);font-weight:800;letter-spacing:-.02em}
+.top h1 span{font-weight:500;color:var(--mute);font-size:.55em;letter-spacing:0;margin-left:10px}
+.top p{margin:0;color:var(--mute);font-size:14px}
+</style>
+<header class="top">
+  <h1>ReponeYa <span>Simulador de reposición de inventario</span></h1>
+  <p>Para la encargada de almacén de un minimarket · datos de ejemplo ficticios</p>
+</header>
+
+<style>
+.wrap{display:grid;grid-template-columns:minmax(0,320px) minmax(0,1fr);gap:24px;padding:24px max(4vw,16px) 48px;max-width:1440px;margin:0 auto}
+@media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)}}
+.side{display:grid;gap:18px;align-content:start}
+.card{background:var(--panel);border-radius:14px;padding:18px}
+.card h2{font-size:17px;font-weight:700;margin-bottom:12px}
+.drop{display:grid;place-items:center;text-align:center;gap:6px;border:2px dashed var(--line);border-radius:12px;padding:20px 12px;cursor:pointer;background:var(--bg);transition:border-color .15s,background .15s}
+.drop.over{border-color:var(--focus);background:light-dark(#eef3ff,#16223a)}
+.drop strong{font-size:15px}.drop small{color:var(--mute);font-size:13px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.btn{min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-weight:600;font-size:15px;cursor:pointer}
+.btn:hover{border-color:var(--mute)}
+.btn.main{background:var(--ink);color:var(--bg);border-color:var(--ink);width:100%;font-size:16px}
+.btn.main:hover{opacity:.9}
+.status{font-size:14px;color:var(--mute);margin:10px 0 0}
+label{display:block;font-size:14px;font-weight:600;margin:12px 0 4px}
+label small{font-weight:500;color:var(--mute)}
+input[type=text],input[type=number]{width:100%;min-height:44px;font-size:16px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg)}
+input.bad{border-color:var(--urg)}
+details summary{cursor:pointer;font-weight:700;font-size:15px;min-height:32px;display:flex;align-items:center}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 10px}
+.hint{font-size:13px;color:var(--mute);margin:6px 0 0}
+</style>
+<main class="wrap">
+<aside class="side">
+  <section class="card">
+    <h2>1. Datos del inventario</h2>
+    <label class="drop" id="drop" for="file">
+      <strong>Arrastra aquí tu archivo CSV</strong>
+      <small>o haz clic para seleccionarlo</small>
+    </label>
+    <input type="file" id="file" accept=".csv,text/csv" hidden>
+    <div class="row">
+      <button class="btn" id="sample" type="button">Usar datos de ejemplo</button>
+      <button class="btn" id="clear" type="button">Limpiar</button>
+    </div>
+    <p class="status" id="loaded">Sin datos cargados.</p>
+    <p class="hint">Columnas: codigo, producto, stock_actual, demanda_diaria, lead_time_dias, stock_seguridad, costo_unitario. Acepta coma o punto y coma como separador.</p>
+  </section>
+
+  <section class="card">
+    <details id="addBox">
+      <summary>Agregar un producto a mano</summary>
+      <form id="addForm" novalidate>
+        <div class="grid2">
+          <div><label for="f_codigo">Código</label><input type="text" id="f_codigo" autocomplete="off"></div>
+          <div><label for="f_costo">Costo unit. (S/)</label><input type="text" id="f_costo" inputmode="decimal"></div>
+        </div>
+        <label for="f_producto">Producto</label><input type="text" id="f_producto" autocomplete="off">
+        <div class="grid2">
+          <div><label for="f_stock">Stock actual</label><input type="text" id="f_stock" inputmode="decimal"></div>
+          <div><label for="f_dem">Demanda diaria</label><input type="text" id="f_dem" inputmode="decimal"></div>
+          <div><label for="f_lt">Lead time (días)</label><input type="text" id="f_lt" inputmode="decimal"></div>
+          <div><label for="f_ss">Stock seguridad</label><input type="text" id="f_ss" inputmode="decimal"></div>
+        </div>
+        <div class="row"><button class="btn" type="submit">Agregar a la lista</button></div>
+        <p class="status" id="addMsg" role="status"></p>
+      </form>
+    </details>
+  </section>
+
+  <section class="card">
+    <h2>2. Parámetros</h2>
+    <label for="cov">Días de cobertura objetivo <small>(1 a 90)</small></label>
+    <input type="number" id="cov" value="15" min="1" max="90" step="1" inputmode="numeric">
+    <label for="budget">Presupuesto disponible (S/) <small>opcional</small></label>
+    <input type="text" id="budget" inputmode="decimal" placeholder="Vacío = sin límite">
+    <p class="hint">Con presupuesto, se atiende primero lo urgente y luego lo que tiene menos días de stock.</p>
+    <div class="row"><button class="btn main" id="run" type="button">Calcular reposición</button></div>
+  </section>
+</aside>
+
+<style>
+.res{display:grid;gap:18px;align-content:start}
+.kpis{display:grid;grid-template-columns:minmax(0,1.4fr) repeat(3,minmax(0,1fr));gap:12px}
+@media(max-width:700px){.kpis{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.kpis .key{grid-column:1/-1}.kpi{padding:12px}.kpi:not(.key) b{font-size:22px}.kpi small{font-size:12px}}
+.kpi{border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.kpi span{display:block;font-size:13px;color:var(--mute);font-weight:600}
+.kpi b{display:block;font-size:clamp(24px,3vw,32px);font-weight:800;letter-spacing:-.02em;white-space:nowrap;font-variant-numeric:tabular-nums}
+.kpi small{font-size:13px;color:var(--mute)}
+.kpi.key{background:var(--slab);border-color:var(--slab);color:var(--slabink)}
+.kpi.key span,.kpi.key small{color:#3c3a2a}
+.kpi.key b{font-size:clamp(30px,4vw,44px)}
+.msgs{border-radius:12px;padding:14px 16px;background:var(--urgbg);color:var(--ink);display:none}
+.msgs.on{display:block}
+.msgs.warn{background:var(--repbg)}
+.msgs h3{font-size:15px;margin-bottom:6px;color:var(--urg)}
+.msgs.warn h3{color:var(--rep)}
+.msgs ul{margin:0;padding-left:18px;font-size:14px}
+.empty{border:1px dashed var(--line);border-radius:14px;padding:40px 20px;text-align:center;color:var(--mute)}
+.empty b{display:block;color:var(--ink);font-size:18px;margin-bottom:4px}
+.thead{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px}
+.thead h2{font-size:20px;font-weight:800}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td.p{min-width:150px}
+th{text-align:left;font-size:12.5px;color:var(--mute);font-weight:700;padding:8px 8px;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.st-Urgente td:first-child{box-shadow:inset 4px 0 var(--urg)}
+tr.st-Reponer td:first-child{box-shadow:inset 4px 0 var(--rep)}
+tr.st-OK td:first-child{box-shadow:inset 4px 0 var(--ok)}
+.tag{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12.5px;font-weight:700;white-space:nowrap}
+.t-Urgente{background:var(--urgbg);color:var(--urg)}.t-Reponer{background:var(--repbg);color:var(--rep)}.t-OK{background:var(--okbg);color:var(--ok)}
+.t-Incluido{background:var(--okbg);color:var(--ok)}.t-Parcial{background:var(--repbg);color:var(--rep)}.t-Fuera{background:var(--urgbg);color:var(--urg)}
+.mute{color:var(--mute)}
+.buy{color:var(--mute);font-size:12.5px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.x{border:0;background:none;color:var(--mute);cursor:pointer;min-width:32px;min-height:32px;border-radius:8px;font-size:18px}
+.x:hover{background:var(--panel);color:var(--urg)}
+.foot{font-size:13px;color:var(--mute);margin:0}
+</style>
+<section class="res" aria-live="polite">
+  <div class="kpis" id="kpis" hidden></div>
+  <div class="msgs" id="msgs"></div>
+  <div id="out">
+    <div class="empty"><b>Aún no hay resultados</b>Carga un CSV, usa los datos de ejemplo o agrega productos, y pulsa «Calcular reposición».</div>
+  </div>
+  <p class="foot">Punto de reorden = demanda diaria × lead time + stock de seguridad. Cantidad sugerida = demanda diaria × (lead time + días de cobertura) + stock de seguridad − stock actual, redondeada hacia arriba.</p>
+</section>
+</main>
+
+<script>
+{
+const COLS=['codigo','producto','stock_actual','demanda_diaria','lead_time_dias','stock_seguridad','costo_unitario'];
+const NUMS=['stock_actual','demanda_diaria','lead_time_dias','stock_seguridad','costo_unitario'];
+const SAMPLE=`codigo,producto,stock_actual,demanda_diaria,lead_time_dias,stock_seguridad,costo_unitario
+P001,Arroz extra 5 kg,18,6,4,10,24.50
+P002,Aceite vegetal 1 L,9,5,3,12,9.80
+P003,Azúcar rubia 1 kg,60,8,3,15,4.20
+P004,Leche evaporada 400 g,35,14,2,20,3.90
+P005,Fideos tallarín 500 g,22,9,3,15,2.80
+P006,Atún en lata 170 g,48,4,5,10,5.60
+P007,Huevos x 15 und,6,3,2,6,13.50
+P008,Papel higiénico x 4,30,3,4,8,7.40
+P009,Detergente 900 g,11,2.5,5,8,8.70
+P010,Galletas de soda x 6,70,6,2,12,3.10
+P011,Gaseosa 1.5 L,15,10,2,15,5.90
+P012,Avena 900 g,26,2,6,6,6.30`;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=v=>'S/ '+v.toLocaleString('es-PE',{minimumFractionDigits:2,maximumFractionDigits:2});
+const num=v=>v.toLocaleString('es-PE',{maximumFractionDigits:2});
+const norm=s=>s.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/\s+/g,'_');
+
+let rows=[];      // productos válidos cargados
+let result=null;  // último cálculo
+let loadWarn=null; // avisos de filas omitidas al cargar
+
+function splitLine(line,d){
+  const out=[];let cur='',q=false;
+  for(let i=0;i<line.length;i++){const c=line[i];
+    if(c==='"'){if(q&&line[i+1]==='"'){cur+='"';i++}else q=!q}
+    else if(c===d&&!q){out.push(cur);cur=''}else cur+=c}
+  out.push(cur);return out.map(s=>s.trim());
+}
+function toNum(raw,semi){
+  let s=String(raw??'').trim();if(semi)s=s.replace(',','.');
+  return /^-?\d+(\.\d+)?$/.test(s)?Number(s):NaN;
+}
+// Valida un registro; devuelve lista de problemas (vacía si es válido)
+function checkRow(o,semi,seen){
+  const p=[],r={codigo:String(o.codigo??'').trim(),producto:String(o.producto??'').trim()};
+  if(!r.codigo)p.push('falta el código');
+  if(!r.producto)p.push('falta el nombre del producto');
+  for(const k of NUMS){
+    const raw=String(o[k]??'').trim(),v=toNum(raw,semi);
+    if(raw===''){p.push(`${k} está vacío`);continue}
+    if(Number.isNaN(v)){p.push(`${k} debe ser un número (se leyó «${raw}»)`);continue}
+    if(v<0){p.push(`${k} no puede ser negativo (${raw})`);continue}
+    if(k==='costo_unitario'&&v===0){p.push('costo_unitario debe ser mayor que 0');continue}
+    r[k]=v;
+  }
+  if(r.codigo&&seen.has(r.codigo.toUpperCase()))p.push(`código ${r.codigo} duplicado`);
+  return {r,p};
+}
+function parseCSV(text){
+  text=text.replace(/^﻿/,'');
+  const lines=text.split(/\r?\n/);
+  const nonEmpty=lines.filter(l=>l.trim()!=='');
+  if(!nonEmpty.length)return {fatal:'El archivo está vacío: no tiene encabezados ni datos.'};
+  const hi=lines.findIndex(l=>l.trim()!=='');
+  const semi=(lines[hi].split(';').length>lines[hi].split(',').length);
+  const d=semi?';':',';
+  const head=splitLine(lines[hi],d).map(norm);
+  const miss=COLS.filter(c=>!head.includes(c));
+  if(miss.length)return {fatal:`Faltan columnas obligatorias: ${miss.join(', ')}. Revisa el encabezado del archivo.`};
+  const ok=[],errs=[],seen=new Set();
+  for(let i=hi+1;i<lines.length;i++){
+    if(lines[i].trim()==='')continue;
+    const cells=splitLine(lines[i],d),o={};
+    head.forEach((h,j)=>o[h]=cells[j]);
+    const {r,p}=checkRow(o,semi,seen);
+    if(p.length)errs.push({fila:i+1,codigo:r.codigo||'—',msg:p.join('; ')});
+    else{seen.add(r.codigo.toUpperCase());ok.push(r)}
+  }
+  if(!ok.length&&!errs.length)return {fatal:'El archivo solo tiene encabezados: no hay productos para analizar.'};
+  return {ok,errs};
+}
+
+function showMsgs(title,list,warn){
+  const m=$('msgs');
+  if(!title){m.className='msgs';m.innerHTML='';return}
+  m.className='msgs on'+(warn?' warn':'');
+  m.innerHTML=`<h3>${esc(title)}</h3>`+(list&&list.length?`<ul>${list.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:'');
+}
+function showLoadWarn(w){if(w)showMsgs(...w);else showMsgs()}
+function setLoaded(src){
+  $('loaded').textContent=rows.length?`${rows.length} producto${rows.length>1?'s':''} listos${src?' · '+src:''}.`:'Sin datos cargados.';
+}
+function load(text,src){
+  const res=parseCSV(text);
+  result=null;$('kpis').hidden=true;
+  if(res.fatal){rows=[];loadWarn=null;setLoaded();showMsgs('No se pudo usar el archivo',[res.fatal]);renderData();return}
+  rows=res.ok;setLoaded(src);loadWarn=null;
+  if(res.errs.length)showLoadWarn(loadWarn=[`Se omitieron ${res.errs.length} fila${res.errs.length>1?'s':''} con problemas (se usarán ${rows.length} válidas)`,res.errs.map(e=>`Fila ${e.fila} · ${e.codigo}: ${e.msg}`),!!rows.length]);
+  else showMsgs();
+  renderData();
+}
+function readFile(f){
+  if(!f)return;
+  if(!/\.csv$/i.test(f.name)){showMsgs('Formato no admitido',[`«${f.name}» no es un archivo .csv. Guarda tu hoja como CSV e inténtalo de nuevo.`]);return}
+  const fr=new FileReader();
+  fr.onload=()=>load(String(fr.result),f.name);
+  fr.onerror=()=>showMsgs('No se pudo leer el archivo',['Intenta seleccionarlo otra vez.']);
+  fr.readAsText(f,'utf-8');
+}
+
+function calc(){
+  const covRaw=$('cov').value.trim(),cov=Number(covRaw);
+  const bRaw=$('budget').value.trim();
+  const errs=[];
+  $('cov').classList.remove('bad');$('budget').classList.remove('bad');
+  if(!rows.length)errs.push('No hay productos válidos cargados. Carga un CSV, usa los datos de ejemplo o agrega un producto.');
+  if(covRaw===''||!Number.isInteger(cov)||cov<1||cov>90){errs.push('Los días de cobertura deben ser un número entero entre 1 y 90.');$('cov').classList.add('bad')}
+  let budget=null;
+  if(bRaw!==''){const b=toNum(bRaw,true);
+    if(Number.isNaN(b)||b<0){errs.push(`El presupuesto debe ser un monto mayor o igual a 0 (se leyó «${bRaw}»). Déjalo vacío para calcular sin límite.`);$('budget').classList.add('bad')}
+    else budget=b}
+  if(errs.length){showMsgs('Revisa antes de calcular',errs);return}
+  const order={Urgente:0,Reponer:1,OK:2};
+  const out=rows.map(r=>{
+    const rop=r.demanda_diaria*r.lead_time_dias+r.stock_seguridad;
+    const dias=r.demanda_diaria>0?r.stock_actual/r.demanda_diaria:Infinity;
+    const estado=r.stock_actual<=r.stock_seguridad?'Urgente':r.stock_actual<=rop?'Reponer':'OK';
+    const qty=estado==='OK'?0:Math.max(0,Math.ceil(r.demanda_diaria*(r.lead_time_dias+cov)+r.stock_seguridad-r.stock_actual-1e-9));
+    const cents=Math.round(r.costo_unitario*100);
+    return {...r,rop,dias,estado,qty,cents,costo:qty*cents};
+  }).sort((a,b)=>order[a.estado]-order[b.estado]||a.dias-b.dias);
+  let used=0;
+  if(budget!==null){
+    let rem=Math.round(budget*100);
+    for(const o of out){
+      if(!o.qty){o.dec='';o.buy=0;continue}
+      let u=o.costo<=rem?o.qty:Math.floor(rem/o.cents);
+      o.dec=u===o.qty?'Incluido':u>0?'Parcial':'Fuera';
+      o.buy=u;rem-=u*o.cents;used+=u*o.cents;
+    }
+  }
+  result={out,cov,budget,used};
+  showLoadWarn(loadWarn);renderKpis();renderResult();
+}
+
+function renderKpis(){
+  const {out,budget,used}=result;
+  const need=out.filter(o=>o.estado!=='OK').length,urg=out.filter(o=>o.estado==='Urgente').length;
+  const total=out.reduce((s,o)=>s+o.costo,0)/100;
+  let h;
+  if(budget===null){
+    h=`<div class="kpi key"><span>Inversión sugerida</span><b>${money(total)}</b><small>para ${result.cov} días de cobertura</small></div>
+      <div class="kpi"><span>Productos a reponer</span><b>${need}</b><small>de ${out.length} analizados</small></div>
+      <div class="kpi"><span>Urgentes</span><b style="color:var(--urg)">${urg}</b><small>bajo stock de seguridad</small></div>
+      <div class="kpi"><span>Sin acción</span><b style="color:var(--ok)">${out.length-need}</b><small>stock suficiente</small></div>`;
+  }else{
+    const fuera=out.filter(o=>o.dec==='Fuera').length,parc=out.filter(o=>o.dec==='Parcial').length;
+    h=`<div class="kpi key"><span>Compra dentro del presupuesto</span><b>${money(used/100)}</b><small>saldo ${money(budget-used/100)} de ${money(budget)}</small></div>
+      <div class="kpi"><span>Inversión ideal</span><b>${money(total)}</b><small>sin límite de presupuesto</small></div>
+      <div class="kpi"><span>Urgentes</span><b style="color:var(--urg)">${urg}</b><small>se atienden primero</small></div>
+      <div class="kpi"><span>Parciales / fuera</span><b>${parc} / ${fuera}</b><small>quedan pendientes</small></div>`;
+  }
+  $('kpis').innerHTML=h;$('kpis').hidden=false;
+}
+function renderData(){
+  if(!rows.length){$('out').innerHTML='<div class="empty"><b>Aún no hay resultados</b>Carga un CSV, usa los datos de ejemplo o agrega productos, y pulsa «Calcular reposición».</div>';return}
+  $('out').innerHTML=`<div class="thead"><h2>Productos cargados</h2><span class="mute">Pulsa «Calcular reposición» para ver qué pedir</span></div>
+  <div class="scroll"><table><thead><tr><th>Código</th><th>Producto</th><th class="n">Stock</th><th class="n">Demanda/día</th><th class="n">Lead time</th><th class="n">Stock seg.</th><th class="n">Costo unit.</th><th></th></tr></thead><tbody>
+  ${rows.map((r,i)=>`<tr><td>${esc(r.codigo)}</td><td>${esc(r.producto)}</td><td class="n">${num(r.stock_actual)}</td><td class="n">${num(r.demanda_diaria)}</td><td class="n">${num(r.lead_time_dias)} d</td><td class="n">${num(r.stock_seguridad)}</td><td class="n">${money(r.costo_unitario)}</td><td><button class="x" data-del="${i}" aria-label="Quitar ${esc(r.producto)}">×</button></td></tr>`).join('')}
+  </tbody></table></div>`;
+}
+function renderResult(){
+  const {out,budget}=result,B=budget!==null;
+  $('out').innerHTML=`<div class="thead"><h2>Pedido sugerido</h2><div class="row" style="margin:0"><button class="btn" id="dl" type="button">Descargar CSV</button><button class="btn" id="edit" type="button">Ver datos cargados</button></div></div>
+  <div class="scroll"><table><thead><tr><th>Código</th><th>Producto</th><th>Estado</th><th class="n">Stock</th><th class="n">Pto. reorden</th><th class="n">Días de stock</th><th class="n">Cant. sugerida</th><th class="n">Costo</th>${B?'<th>Presupuesto · a comprar</th>':''}</tr></thead><tbody>
+  ${out.map(o=>`<tr class="st-${o.estado}"><td>${esc(o.codigo)}</td><td class="p">${esc(o.producto)}</td><td><span class="tag t-${o.estado}">${o.estado}</span></td>
+  <td class="n">${num(o.stock_actual)}</td><td class="n">${num(o.rop)}</td><td class="n">${Number.isFinite(o.dias)?num(Math.round(o.dias*10)/10):'—'}</td>
+  <td class="n">${o.qty?num(o.qty):'<span class="mute">0</span>'}</td><td class="n">${o.qty?money(o.costo/100):'<span class="mute">—</span>'}</td>
+  ${B?`<td>${o.dec?`<span class="tag t-${o.dec}">${o.dec==='Fuera'?'Fuera de presupuesto':o.dec}</span><br><small class="buy">${num(o.buy)} u · ${money(o.buy*o.cents/100)}</small>`:'<span class="mute">—</span>'}</td>`:''}</tr>`).join('')}
+  </tbody></table></div>`;
+}
+function exportCSV(){
+  if(!result)return;
+  const B=result.budget!==null;
+  const head=[...COLS,'punto_reorden','dias_cobertura_actual','estado','cantidad_sugerida','costo_sugerido',...(B?['decision_presupuesto','cantidad_a_comprar','costo_a_comprar']:[])];
+  const q=v=>/[",;\n]/.test(String(v))?`"${String(v).replace(/"/g,'""')}"`:String(v);
+  const lines=result.out.map(o=>[o.codigo,o.producto,o.stock_actual,o.demanda_diaria,o.lead_time_dias,o.stock_seguridad,o.costo_unitario,o.rop,Number.isFinite(o.dias)?o.dias.toFixed(1):'',o.estado,o.qty,(o.costo/100).toFixed(2),...(B?[o.dec==='Fuera'?'Fuera de presupuesto':o.dec,o.buy,(o.buy*o.cents/100).toFixed(2)]:[])].map(q).join(','));
+  const blob=new Blob(['﻿'+[head.join(','),...lines].join('\n')],{type:'text/csv;charset=utf-8'});
+  const a=document.createElement('a');const d=new Date();
+  a.href=URL.createObjectURL(blob);a.download=`pedido_sugerido_${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}.csv`;
+  document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+
+// Eventos
+const drop=$('drop');
+$('file').addEventListener('change',e=>{readFile(e.target.files[0]);e.target.value=''});
+['dragenter','dragover'].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.add('over')}));
+['dragleave','drop'].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.remove('over')}));
+drop.addEventListener('drop',e=>readFile(e.dataTransfer.files[0]));
+drop.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('file').click()}});
+drop.tabIndex=0;
+$('sample').addEventListener('click',async()=>{
+  let text=SAMPLE;
+  try{const r=await fetch('data/inventario_ejemplo.csv',{cache:'no-store'});if(r.ok)text=await r.text()}catch(e){/* sin servidor: se usa la copia interna */}
+  load(text,'inventario_ejemplo.csv');
+});
+$('clear').addEventListener('click',()=>{rows=[];loadWarn=null;result=null;$('kpis').hidden=true;showMsgs();setLoaded();renderData()});
+$('run').addEventListener('click',calc);
+$('out').addEventListener('click',e=>{
+  const t=e.target.closest('button');if(!t)return;
+  if(t.id==='dl')exportCSV();
+  else if(t.id==='edit'){result=null;$('kpis').hidden=true;renderData()}
+  else if(t.dataset.del!==undefined){rows.splice(Number(t.dataset.del),1);result=null;$('kpis').hidden=true;setLoaded('editado');renderData()}
+});
+$('addForm').addEventListener('submit',e=>{
+  e.preventDefault();
+  const o={codigo:$('f_codigo').value,producto:$('f_producto').value,stock_actual:$('f_stock').value,demanda_diaria:$('f_dem').value,lead_time_dias:$('f_lt').value,stock_seguridad:$('f_ss').value,costo_unitario:$('f_costo').value};
+  const seen=new Set(rows.map(r=>r.codigo.toUpperCase()));
+  const {r,p}=checkRow(o,true,seen);
+  if(p.length){$('addMsg').style.color='var(--urg)';$('addMsg').textContent='No se agregó: '+p.join('; ')+'.';return}
+  rows.push(r);result=null;$('kpis').hidden=true;
+  $('addMsg').style.color='var(--ok)';$('addMsg').textContent=`${r.producto} agregado.`;
+  e.target.reset();setLoaded('editado');renderData();
+});
+}
+</script>
+</body>
+</html>
