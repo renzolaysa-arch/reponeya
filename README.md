@@ -8,8 +8,8 @@ Autora: Milagros Salome Aquino · Desarrollada con Claude Code como agente de IA
 
 ## Enlaces
 
-- Aplicación publicada: `https://REEMPLAZAR.vercel.app`
-- Código fuente: `https://github.com/renzolaysa-arch/reponeya`
+- Aplicación publicada: https://reponeya.vercel.app
+- Código fuente: https://github.com/renzolaysa-arch/reponeya
 
 ## Cómo ejecutarla
 
