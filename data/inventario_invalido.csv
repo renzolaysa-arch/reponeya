@@ -1,0 +1,8 @@
+codigo,producto,stock_actual,demanda_diaria,lead_time_dias,stock_seguridad,costo_unitario
+P101,Leche evaporada 400 g,40,12,3,20,3.90
+P102,Fideos tallarín 500 g,doce,8,3,15,2.80
+P103,,25,5,2,10,4.20
+P104,Atún en lata 170 g,-5,6,4,12,5.60
+P101,Leche evaporada 400 g,30,12,3,20,3.90
+P105,Galletas de soda x 6,14,7,2,8,0
+P106,Detergente 900 g,9,4,5,10,8.70
